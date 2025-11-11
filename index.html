@@ -1,0 +1,153 @@
+<!-- Chatbot-Container -->
+<div id="chatbot-container"></div>
+
+<script>
+// === EINSTELLUNGEN ===
+const CHATBOT_NAME = "NCAB Chatbot";
+const WELCOME_MESSAGE = "Hallo! 👋 Ich bin der digitale Assistent von NCAB Group. Wie kann ich Ihnen helfen?";
+const OPENAI_API_KEY = "HIER_DEIN_API_KEY"; // <--- Hier deinen OpenAI-API-Key eintragen
+const MODEL = "gpt-3.5-turbo"; // alternativ: "gpt-4o-mini" falls verfügbar
+
+// === DESIGN ===
+const style = document.createElement("style");
+style.innerHTML = `
+#chatbot-container {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  font-family: Arial, sans-serif;
+  z-index: 9999;
+}
+#chatbot-button {
+  background-color: #003b71;
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 60px;
+  height: 60px;
+  font-size: 26px;
+  cursor: pointer;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+}
+#chatbot-window {
+  display: none;
+  flex-direction: column;
+  width: 320px;
+  height: 430px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  overflow: hidden;
+}
+#chat-header {
+  background: #003b71;
+  color: white;
+  padding: 12px;
+  font-weight: bold;
+}
+#chat-messages {
+  flex: 1;
+  padding: 10px;
+  overflow-y: auto;
+  font-size: 14px;
+}
+#chat-input {
+  display: flex;
+  border-top: 1px solid #ccc;
+}
+#chat-input input {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  outline: none;
+}
+#chat-input button {
+  background: #003b71;
+  color: white;
+  border: none;
+  padding: 10px 15px;
+  cursor: pointer;
+}
+.message {
+  margin-bottom: 10px;
+}
+.user {
+  text-align: right;
+}
+.bot {
+  text-align: left;
+  color: #003b71;
+}
+`;
+document.head.appendChild(style);
+
+// === HTML ===
+const chatbotHTML = `
+<button id="chatbot-button">💬</button>
+<div id="chatbot-window">
+  <div id="chat-header">${CHATBOT_NAME}</div>
+  <div id="chat-messages"></div>
+  <div id="chat-input">
+    <input type="text" placeholder="Ihre Nachricht..." />
+    <button>➤</button>
+  </div>
+</div>
+`;
+document.getElementById("chatbot-container").innerHTML = chatbotHTML;
+
+// === FUNKTIONALITÄT ===
+const button = document.getElementById("chatbot-button");
+const windowEl = document.getElementById("chatbot-window");
+const input = document.querySelector("#chat-input input");
+const sendBtn = document.querySelector("#chat-input button");
+const messages = document.getElementById("chat-messages");
+
+button.addEventListener("click", () => {
+  windowEl.style.display = windowEl.style.display === "none" ? "flex" : "none";
+  if (messages.innerHTML.trim() === "") addMessage(WELCOME_MESSAGE, "bot");
+});
+
+sendBtn.addEventListener("click", sendMessage);
+input.addEventListener("keypress", (e) => { if (e.key === "Enter") sendMessage(); });
+
+function addMessage(text, sender) {
+  const msg = document.createElement("div");
+  msg.className = `message ${sender}`;
+  msg.textContent = text;
+  messages.appendChild(msg);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+async function sendMessage() {
+  const userText = input.value.trim();
+  if (!userText) return;
+  addMessage(userText, "user");
+  input.value = "";
+  addMessage("...", "bot");
+
+  try {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${OPENAI_API_KEY}`
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        messages: [
+          { role: "system", content: "Du bist ein hilfreicher Assistent der NCAB Group, der auf Deutsch antwortet und Kunden über Leiterplatten, Dienstleistungen, Nachhaltigkeit und Kontaktmöglichkeiten informiert." },
+          { role: "user", content: userText }
+        ]
+      })
+    });
+
+    const data = await response.json();
+    messages.lastChild.remove(); // Entfernt "..."
+    const botText = data.choices?.[0]?.message?.content?.trim() || "Entschuldigung, das habe ich nicht verstanden.";
+    addMessage(botText, "bot");
+  } catch (error) {
+    messages.lastChild.remove();
+    addMessage("Ein Fehler ist aufgetreten. Bitte versuchen Sie es später erneut.", "bot");
+  }
+}
+</script>
